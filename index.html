@@ -59,6 +59,7 @@ function draw(){
  if(state!=='over')dot(P,9,'#55ffff');
  parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.l-=.025;dot(p,3,p.col,Math.max(0,p.l))}
 x.font='20px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(mute?'🔇':'🔊',332,40);
+ if(state==='play'||state==='pause'){x.fillStyle='#fff';if(state==='play'){x.fillRect(20,24,6,20);x.fillRect(32,24,6,20)}else{x.beginPath();x.moveTo(20,22);x.lineTo(40,34);x.lineTo(20,46);x.fill()}}
  if(state==='pause')text('PAUSED - TAP',300,28);
  if(state==='start'){text('ECHO RUSH',200,48,'#55ffff');text('Your past is hunting you',235,17,'#ff3d81');text('Drag to move. Grab the gold star.',310,16);text('Every 6th star breaks time.',335,16);text('TAP TO START',390,22,'#ffd23f')}
  else{text(score,50,38);text('BEST '+best,74,13,'#b9a6e8');if(msgT-->0)text(msg,110,20,'#ffd23f')}
@@ -66,7 +67,7 @@ x.font='20px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(mute?
 }
 function loop(t){acc+=Math.min(t-last,100);last=t;while(acc>=16.67){step();acc-=16.67}draw();requestAnimationFrame(loop)}
 function start(){if(state==='pause'){state='play';return}if(state==='play'||state==='over'&&performance.now()-overAt<700)return;reset();state='play';beep(330,.2,'triangle',660)}
-c.addEventListener('pointerdown',e=>{const d=devicePixelRatio||1;if((e.clientX*d-ox)/S>300&&(e.clientY*d-oy)/S<65){mute=!mute;try{localStorage.setItem('echoMute',mute?'1':'0')}catch(_){}return}start();c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};T={...P}});
+c.addEventListener('pointerdown',e=>{const d=devicePixelRatio||1;if(state==='play'&&(e.clientX*d-ox)/S<60&&(e.clientY*d-oy)/S<65){state='pause';drag=null;return}if((e.clientX*d-ox)/S>300&&(e.clientY*d-oy)/S<65){mute=!mute;try{localStorage.setItem('echoMute',mute?'1':'0')}catch(_){}return}start();c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};T={...P}});
 c.addEventListener('pointermove',e=>{if(!drag)return;const k=1.3*(devicePixelRatio||1)/S;T.x=Math.max(10,Math.min(350,T.x+(e.clientX-drag.x)*k));T.y=Math.max(10,Math.min(590,T.y+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY}});
 c.addEventListener('pointerup',()=>drag=null);c.addEventListener('pointercancel',()=>drag=null);
 addEventListener('keydown',e=>{if(/^Arrow|^Space$/.test(e.code)){e.preventDefault();keys[e.code]=1;start()}});
