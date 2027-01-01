@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Echo Rush</title>
+<meta name="claude:search" content="An arcade dodging game where every star you collect turns your own recent path into a ghost that chases that route forever. Drag or use arrow keys. Neon style, a time-echo survival game.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#12062b;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Echo Rush. Drag or use arrow keys to move."></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=600,keys={};
+let S=1,ox=0,oy=0,P,T,path,ghosts,star,parts,score,n,state='start',best=0,shake=0,msg='',msgT=0,drag=null,overAt=0,acc=0,last=0,ac,mute=false;
+try{mute=localStorage.getItem('echoMute')==='1'}catch(e){}
+try{best=+localStorage.getItem('echoBest')||0}catch(e){}
+function size(){const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;S=Math.min(w/W,h/H)*d;ox=(c.width-W*S)/2;oy=(c.height-H*S)/2}
+function beep(f,t=.1,type='sine',to=f){if(mute)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,a);o.frequency.exponentialRampToValueAtTime(to,a+t);g.gain.setValueAtTime(.12,a);g.gain.exponentialRampToValueAtTime(.001,a+t);o.connect(g).connect(ac.destination);o.start();o.stop(a+t)}catch(e){}}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function newStar(){do{star={x:30+Math.random()*300,y:90+Math.random()*470}}while(dist(star,P)<150)}
+function reset(){P={x:180,y:450};T={...P};path=[];ghosts=[];parts=[];score=0;n=0;msgT=0;newStar()}
+function burst(p,col,k){while(k--){const a=Math.random()*7,v=1+Math.random()*4;parts.push({x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,col})}}
+function say(t){msg=t;msgT=80}
+function step(){
+ if(state!=='play')return;
+ const kx=(keys.ArrowRight||0)-(keys.ArrowLeft||0),ky=(keys.ArrowDown||0)-(keys.ArrowUp||0);
+ if(kx||ky)T={x:P.x+kx*5,y:P.y+ky*5};
+ T.x=Math.max(10,Math.min(350,T.x));T.y=Math.max(10,Math.min(590,T.y));
+ const d=dist(P,T),m=Math.min(1,7/(d||1));P.x+=(T.x-P.x)*m;P.y+=(T.y-P.y)*m;
+ path.push({...P});if(path.length>480)path.shift();
+ for(const g of ghosts){
+  g.age++;g.i+=g.dir;if(g.i>=g.p.length-1||g.i<=0){g.dir*=-1;g.i=Math.max(0,Math.min(g.p.length-1,g.i))}
+  if(g.age<90)continue;
+  const q=dist(P,g.p[g.i]);
+  if(q<15){state='over';overAt=performance.now();shake=18;if(navigator.vibrate)navigator.vibrate(120);burst(P,'#5ff',60);beep(220,.6,'sawtooth',40);
+   if(score>best){best=score;try{localStorage.setItem('echoBest',best)}catch(e){}}return}
+  if(q<28&&!g.near){g.near=true;score++;say('CLOSE CALL +1');beep(900,.07,'square')}
+  if(q>40)g.near=false}
+ if(dist(P,star)<20){
+  n++;score+=5;burst(star,'#ffd23f',24);beep(440+n%5*110,.15,'triangle',880+n%5*110);
+  if(path.length>20)ghosts.push({p:path,i:0,dir:1,age:0});path=[];
+  if(n%6===0){const k=Math.ceil(ghosts.length/2);ghosts.splice(0,k).forEach(g=>burst(g.p[g.i],'#ff3d81',16));shake=12;say('TIME BREAK!');beep(100,.5,'sawtooth',800)}
+  newStar()}
+}
+function dot(p,r,col,a=1){x.globalAlpha=a;x.fillStyle=col;x.shadowColor=col;x.shadowBlur=18;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill();x.shadowBlur=0;x.globalAlpha=1}
+function text(t,y,s,col='#fff'){x.font=`900 ${s}px system-ui,sans-serif`;x.textAlign='center';x.fillStyle=col;x.fillText(t,180,y)}
+function draw(){
+ x.setTransform(1,0,0,1,0,0);x.fillStyle='#12062b';x.fillRect(0,0,c.width,c.height);
+ x.setTransform(S,0,0,S,ox+(Math.random()-.5)*shake*S,oy+(Math.random()-.5)*shake*S);shake*=.9;
+ x.strokeStyle='#5b3aa8';x.lineWidth=2;x.strokeRect(1,1,358,598);
+ for(const g of ghosts){x.strokeStyle='#ff3d8126';x.beginPath();g.p.forEach(p=>x.lineTo(p.x,p.y));x.stroke();dot(g.p[g.i],9,'#ff3d81',g.age<90?.3:1)}
+ path.slice(-24).forEach((p,i)=>dot(p,i/3,'#55ffff',i/60));
+ dot(star,10+Math.sin(performance.now()/150)*2,'#ffd23f');
+ if(state!=='over')dot(P,9,'#55ffff');
+ parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.l-=.025;dot(p,3,p.col,Math.max(0,p.l))}
+x.font='20px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(mute?'🔇':'🔊',332,40);
+ if(state==='pause')text('PAUSED - TAP',300,28);
+ if(state==='start'){text('ECHO RUSH',200,48,'#55ffff');text('Your past is hunting you',235,17,'#ff3d81');text('Drag to move. Grab the gold star.',310,16);text('Every 6th star breaks time.',335,16);text('TAP TO START',390,22,'#ffd23f')}
+ else{text(score,50,38);text('BEST '+best,74,13,'#b9a6e8');if(msgT-->0)text(msg,110,20,'#ffd23f')}
+ if(state==='over'){x.fillStyle='#000a';x.fillRect(0,220,360,160);text('CAUGHT BY YOUR PAST',270,23,'#ff3d81');text('Score '+score,310,20);text('TAP TO RETRY',352,18,'#ffd23f')}
+}
+function loop(t){acc+=Math.min(t-last,100);last=t;while(acc>=16.67){step();acc-=16.67}draw();requestAnimationFrame(loop)}
+function start(){if(state==='pause'){state='play';return}if(state==='play'||state==='over'&&performance.now()-overAt<700)return;reset();state='play';beep(330,.2,'triangle',660)}
+c.addEventListener('pointerdown',e=>{const d=devicePixelRatio||1;if((e.clientX*d-ox)/S>300&&(e.clientY*d-oy)/S<65){mute=!mute;try{localStorage.setItem('echoMute',mute?'1':'0')}catch(_){}return}start();c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};T={...P}});
+c.addEventListener('pointermove',e=>{if(!drag)return;const k=1.3*(devicePixelRatio||1)/S;T.x=Math.max(10,Math.min(350,T.x+(e.clientX-drag.x)*k));T.y=Math.max(10,Math.min(590,T.y+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY}});
+c.addEventListener('pointerup',()=>drag=null);c.addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{if(/^Arrow|^Space$/.test(e.code)){e.preventDefault();keys[e.code]=1;start()}});
+addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('resize',size);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'){state='pause';drag=null}});
+size();reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
